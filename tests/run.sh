@@ -1,0 +1,96 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests for module/lib.sh with fake phone commands. Also runs on a phone:
+#   adb push module tests /data/local/tmp/hrm/ && adb shell sh /data/local/tmp/hrm/tests/run.sh
+set -u
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d) || exit 1
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/bin" "$T/web" "$T/block" "$T/state/kernels" "$T/mod"
+export STATE=$T/state SYSMOD=$T/sysmod BLOCK=$T/block MOUNTINFO=$T/mountinfo SUSFSCTL=$T/bin/susfsctl MODDIR=$T/mod URL=http://x T
+SH=$(command -v sh)
+fake() { { echo "#!$SH"; cat; } > "$T/bin/$1"; chmod 755 "$T/bin/$1"; }
+fake getprop << 'X'
+cat "$T/prop.$1" 2> /dev/null
+X
+fake uname << 'X'
+cat "$T/krel"
+X
+fake susfsctl << 'X'
+exit "$(cat "$T/susfs_rc")"
+X
+fake sync < /dev/null
+fake ksud << 'X'
+echo "$*" >> "$T/ksud.log"
+case $1 in insmod) [ -f "$T/refuse" ] && exit 1; mkdir "$SYSMOD" ;; esac
+X
+fake curl << 'X'
+w=; while [ $# -gt 0 ]; do case $1 in -w) w=1; shift ;; -o) out=$2; shift ;; http*) f=$T/web/${1##*/} ;; esac; shift; done
+if [ -f "$T/offline" ]; then [ -z "$w" ] || printf 000; exit 6; fi
+if [ -f "$f" ]; then cp "$f" "$out"; c=200; else echo missing > "$out"; c=404; fi; [ -z "$w" ] || printf $c
+X
+PATH=$T/bin:$PATH
+. "$ROOT/module/lib.sh"
+
+fails=0 count=0
+check() { # check NAME EXPECTED ACTUAL
+  count=$((count + 1))
+  [ "$2" = "$3" ] || { fails=$((fails + 1)); echo "FAIL $1: expected '$2', got '$3'"; }
+}
+rc() { "$@" > /dev/null 2>&1; echo $?; }
+publish() { # publish RELEASE
+  n=waffle-${1##*-@}.ko
+  printf 'ELF\0vermagic=%s SMP preempt\0' "$1" > "$T/web/$n"
+  (cd "$T/web" && sha256sum "$n" > "$n.sha256")
+}
+reset() { rm -rf "$STATE" "$SYSMOD" "$T"/web/* "$T/ksud.log" "$T/refuse" "$T/offline"; mkdir -p "$STATE/kernels"; }
+A=6.1.192-@347fe1bc B=6.1.195-@1b9cccc6
+echo waffle > "$T/prop.ro.yaap.device"; echo "$A" > "$T/krel"; echo 0 > "$T/susfs_rc"
+
+check "file name" "$STATE/kernels/waffle-347fe1bc.ko" "$(file_for $A)"
+check "release without a hash" 1 "$(rc file_for 7.3.11-infinity)"
+check "release with a bad hash" 1 "$(rc file_for '6.1.1-@../../x')"
+echo guacamoleb > "$T/prop.ro.yaap.device"; check "other phone" 1 "$(rc file_for $A)"; echo waffle > "$T/prop.ro.yaap.device"
+
+reset; check "not published" 2 "$(rc fetch $A)"
+check "nothing left behind" "" "$(ls "$STATE/kernels")"
+touch "$T/offline"; check "offline" 1 "$(rc fetch $A)"; rm "$T/offline"
+publish $A; check "download" 0 "$(rc fetch $A)"; check "stored" waffle-347fe1bc.ko "$(ls "$STATE/kernels")"
+reset; publish $A; echo tampered >> "$T/web/waffle-347fe1bc.ko"; check "bad checksum" 1 "$(rc fetch $A)"
+check "bad file dropped" "" "$(ls "$STATE/kernels")"
+reset; publish $B; mv "$T/web/waffle-1b9cccc6.ko" "$T/web/waffle-347fe1bc.ko"
+(cd "$T/web" && sha256sum waffle-347fe1bc.ko > waffle-347fe1bc.ko.sha256); check "module of another kernel" 1 "$(rc fetch $A)"
+
+reset; check "load without file" 1 "$(rc load $A)"; check "ksud not called" "" "$(cat "$T/ksud.log" 2> /dev/null)"
+publish $A; publish $B; fetch $A; fetch $B
+check "load for a kernel that is not running" 1 "$(rc load $B)"; check "still not called" "" "$(cat "$T/ksud.log" 2> /dev/null)"
+check "load" 0 "$(rc load $A)"; check "one insmod" 1 "$(grep -c insmod "$T/ksud.log")"
+check "already loaded" 0 "$(rc load $A)"; check "no second insmod" 1 "$(grep -c insmod "$T/ksud.log")"
+rmdir "$SYSMOD"; check "after one crash" 0 "$(rc load $A)"
+rmdir "$SYSMOD"; check "after two crashes" 3 "$(rc load $A)"; check "blocked: no insmod" 2 "$(grep -c insmod "$T/ksud.log")"
+echo "$B" > "$T/krel"; check "a new kernel is not blocked" 0 "$(rc load $B)"; echo "$A" > "$T/krel"
+rmdir "$SYSMOD"; rm "$STATE/tries"; touch "$T/refuse"
+check "refused by the kernel" 1 "$(rc load $A)"; check "a refusal is not a crash" 1 "$(rc blocked $A)"
+
+prune $B; check "prune keeps both" 2 "$(ls "$STATE/kernels" | wc -l | tr -d ' ')"
+prune; check "prune keeps the running one" waffle-347fe1bc.ko "$(ls "$STATE/kernels")"
+
+printf 'junk\0Linux version %s (build@host)\0Linux version %%s\0' "$B" > "$T/block/boot_a"
+echo _b > "$T/prop.ro.boot.slot_suffix"
+check "no update waiting" 1 "$(rc next_release)"
+echo abc > "$T/prop.ota.other.vbmeta_digest"; check "kernel of the waiting update" "$B" "$(next_release)"
+
+reset; cat > "$MOUNTINFO" << 'X'
+1 0 254:55 / /data rw - f2fs /dev/block/dm-55 rw
+2 1 254:55 /adb/rvhc/yt.apk /data/app/~~a==/com.google.android.youtube-b==/base.apk rw - f2fs /dev/block/dm-55 rw
+3 1 254:55 /adb/opcamera/x.so /odm/lib64/x.so rw - f2fs /dev/block/dm-55 rw
+4 1 254:55 /app/x /data/app/y rw - f2fs /dev/block/dm-55 rw
+X
+umount_layer; umount_layer
+check "only patched apps are unmounted, once" "kernel umount add -f 2 /data/app/~~a==/com.google.android.youtube-b==/base.apk" "$(cat "$T/ksud.log")"
+
+printf 'id=x\ndescription=old\nversion=1\n' > "$MODDIR/module.prop"; describe "✅ new (a/b)"
+check "description" "id=x description=✅ new (a/b) version=1" "$(tr '\n' ' ' < "$MODDIR/module.prop" | sed 's/ $//')"
+
+echo "$((count - fails))/$count passed"
+[ $fails = 0 ]

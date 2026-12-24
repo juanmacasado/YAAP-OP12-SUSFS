@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds a SUSFS module for every kernel YAAP pushes and adds it to the
+# "kernels" release, where the phones look for it.
+name: Kernel modules
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Kernel commit to build (empty - every pushed kernel without a module)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernels
+
+jobs:
+  pending:
+    runs-on: ubuntu-24.04
+    outputs:
+      commits: ${{ steps.list.outputs.commits }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ -n "$COMMIT" ]; then
+            commits=$(python3 -c 'import json, re, sys; c = sys.argv[1]; assert re.fullmatch("[0-9a-f]{8,40}", c); print(json.dumps([c]))' "$COMMIT")
+          else
+            HAVE=$(gh release view kernels -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true)
+            export HAVE
+            commits=$(sh kernel/pending.sh waffle)
+          fi
+          echo "commits=$commits" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: pending
+    if: needs.pending.outputs.commits != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: ${{ fromJSON(needs.pending.outputs.commits) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 22, the major version YAAP builds with
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+          echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update -q
+          sudo apt-get install -qy clang-22 lld-22 llvm-22 bc bison flex dwarves libelf-dev libssl-dev cpio
+      - name: Build
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: LLVM=-22 sh kernel/build.sh waffle "$COMMIT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kernel-${{ matrix.commit }}
+          path: dist/kernels/*
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Add the new modules to the release
+        run: |
+          gh run download "$GITHUB_RUN_ID" -p 'kernel-*' -D out
+          gh release view kernels > /dev/null 2>&1 || gh release create kernels --latest=false --target "$GITHUB_SHA" \
+            --title "SUSFS modules by kernel" \
+            --notes "Built by the *Kernel modules* workflow, one file per kernel commit; the phone module downloads the one it needs. GPL-2.0-only: the source is KernelSU Next's kernel/susfs plus this repository's kernel/trim.py."
+          # Published files are never replaced: a phone may already be using one.
+          for f in out/*/*.ko; do
+            gh release view kernels --json assets --jq '.assets[].name' | grep -qx "${f##*/}" || gh release upload kernels "$f" "$f.sha256"
+          done
+
+  keepalive:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      # GitHub turns scheduled workflows off after 60 days without commits.
+      - run: gh workflow enable kernels.yml -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

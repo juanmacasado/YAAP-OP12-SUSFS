@@ -1,0 +1,5 @@
+dist/
+work/
+module/bin/
+__pycache__/
+*.pyc

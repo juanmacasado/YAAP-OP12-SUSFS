@@ -45,12 +45,11 @@ publish() { # publish RELEASE
 }
 reset() { rm -rf "$STATE" "$SYSMOD" "$T"/web/* "$T/ksud.log" "$T/refuse" "$T/offline"; mkdir -p "$STATE/kernels"; }
 A=6.1.192-@347fe1bc B=6.1.195-@1b9cccc6
-echo waffle > "$T/prop.ro.yaap.device"; echo "$A" > "$T/krel"; echo 0 > "$T/susfs_rc"
+echo "$A" > "$T/krel"; echo 0 > "$T/susfs_rc"
 
 check "file name" "$STATE/kernels/waffle-347fe1bc.ko" "$(file_for $A)"
 check "release without a hash" 1 "$(rc file_for 7.3.11-infinity)"
 check "release with a bad hash" 1 "$(rc file_for '6.1.1-@../../x')"
-echo guacamoleb > "$T/prop.ro.yaap.device"; check "other phone" 1 "$(rc file_for $A)"; echo waffle > "$T/prop.ro.yaap.device"
 
 reset; check "not published" 2 "$(rc fetch $A)"
 check "nothing left behind" "" "$(ls "$STATE/kernels")"
@@ -88,6 +87,32 @@ reset; cat > "$MOUNTINFO" << 'X'
 X
 umount_layer; umount_layer
 check "only patched apps are unmounted, once" "kernel umount add -f 2 /data/app/~~a==/com.google.android.youtube-b==/base.apk" "$(cat "$T/ksud.log")"
+
+# service.sh from start to end. The fake sleep moves the world on and stops the service.
+fake sleep << 'X'
+echo "$1" >> "$T/sleeps"
+n=$(wc -l < "$T/sleeps")
+[ "$n" -ne 2 ] || rm -f "$T/offline"
+[ "$n" -ne 3 ] || echo "5 1 254:55 /adb/rvhc/late.apk /data/app/~~c==/late.app-d==/base.apk rw - f2fs /dev/block/dm-55 rw" >> "$MOUNTINFO"
+[ "$n" -lt "$(cat "$T/stop")" ] || kill "$PPID"
+X
+service() { rm -f "$T/sleeps"; echo "$1" > "$T/stop"; cp "$ROOT/module/lib.sh" "$ROOT/module/service.sh" "$ROOT/module/module.prop" "$T/mod/"; "$SH" "$T/mod/service.sh" 2> /dev/null; }
+fake susfsctl << 'X'
+[ -d "$SYSMOD" ] || exit 2
+X
+echo 1 > "$T/prop.sys.boot_completed"; rm -f "$T/prop.ota.other.vbmeta_digest"
+reset; publish $A; touch "$T/offline"; service 5
+check "service: loads once the network is there" 1 "$(grep -c "Root mounts hidden" "$T/mod/module.prop")"
+check "service: short waits at first" 15 "$(head -n 1 "$T/sleeps")"
+check "service: a late mount is unmounted too" 1 "$(grep -c late.app "$STATE/umount.list")"
+check "service: the module counts as good" "" "$(cat "$STATE/tries" 2> /dev/null)"
+reset; service 24
+check "service: long waits after 5 minutes" "15 600" "$(sort -un "$T/sleeps" | tr '\n' ' ' | sed 's/ $//')"
+check "service: says what it waits for" 1 "$(grep -c 'waiting for the SUSFS module' "$T/mod/module.prop")"
+echo 6.1.192-custom > "$T/krel"; reset; service 3
+check "service: not a YAAP kernel" 1 "$(grep -c 'not a YAAP kernel' "$T/mod/module.prop")"
+check "service: patched apps are still unmounted" 1 "$(grep -c late.app "$STATE/umount.list")"
+echo "$A" > "$T/krel"
 
 printf 'id=x\ndescription=old\nversion=1\n' > "$MODDIR/module.prop"; describe "✅ new (a/b)"
 check "description" "id=x description=✅ new (a/b) version=1" "$(tr '\n' ' ' < "$MODDIR/module.prop" | sed 's/ $//')"

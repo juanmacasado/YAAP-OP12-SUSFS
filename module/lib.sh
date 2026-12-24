@@ -40,11 +40,10 @@ umount_layer() {
 # --- Layer 2: SUSFS. A kernel module only fits the kernel it was built for, and
 # ksud rewrites the version mark that would make a wrong one fail, so every step
 # here compares the exact release.
-target() { case $(getprop ro.yaap.device) in waffle) echo waffle ;; *) return 1 ;; esac; }
 file_for() { # file_for RELEASE: "6.1.192-@347fe1bc" -> /…/waffle-347fe1bc.ko
   hash=${1##*-@}
   case $hash in "$1" | *[!0-9a-f]*) return 1 ;; esac
-  [ ${#hash} -eq 8 ] && t=$(target) && echo "$STATE/kernels/$t-$hash.ko"
+  [ ${#hash} -eq 8 ] && echo "$STATE/kernels/waffle-$hash.ko"
 }
 fits() { grep -aqF "vermagic=$2 " "$1"; }
 fetch() { # fetch RELEASE: 0 ready, 2 not published yet, 1 any other failure
@@ -61,7 +60,7 @@ fetch() { # fetch RELEASE: 0 ready, 2 not published yet, 1 any other failure
     mv "$tmp/$name" "$ko" && rm -rf "$tmp" && log "downloaded $name for $1" && return 0
   fi
   rm -rf "$tmp"
-  log "download of $name failed (HTTP $code) or it did not match"
+  [ "$code" = 000 ] || log "download of $name failed (HTTP $code) or it did not match" # 000: no network yet
   return 1
 }
 next_release() { # release of the kernel in the other slot, while an OTA waits for the reboot

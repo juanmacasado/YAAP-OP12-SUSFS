@@ -1,7 +1,7 @@
 id=hide_root_mounts
-name=Hide Root Mounts
-version=v0.2.0
-versionCode=20
+name=Hide Root Mounts (OnePlus 12, YAAP)
+version=v0.3.0
+versionCode=30
 author=juanmacasado
 description=Hides root mounts (Morphe, module overlays) from apps, with SUSFS and KernelSU's own unmounting. Tap Action for the status.
 updateJson=https://raw.githubusercontent.com/juanmacasado/Hide-Root-Mounts/main/update.json

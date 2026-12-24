@@ -1,17 +1,9 @@
 # How it works
 
-## Unmount layer
-
-At boot `service.sh` turns on KernelSU's `kernel_umount` feature and registers every
-mount whose source is under `/data/adb` and whose target is under `/data/app`.
-KernelSU detaches them when it starts an app that has "Umount modules" on. The list
-is checked again every ten minutes, because an app update changes the path. Module
-overlays on system folders are left alone: detaching them could break the app.
-
 ## SUSFS layer
 
-`susfsctl hide 1` makes SUSFS's `HIDE_SUS_MNTS_FOR_NON_SU_PROCS` call. If the kernel
-answers, nothing else is needed. On the OnePlus 12 with YAAP the module loads SUSFS first.
+After the boot, `service.sh` loads the module for the running kernel and `susfsctl hide 1`
+makes SUSFS's `HIDE_SUS_MNTS_FOR_NON_SU_PROCS` call.
 
 KernelSU Next ships SUSFS as a loadable module, but its generic `android14-6.1` build
 does not load on YAAP: this kernel inlines its spinlocks, and the module's import
@@ -28,6 +20,15 @@ Google's stock configuration there.
 - The tables hold more than 8 mounts per scan and 32 in total.
 - Turning hiding off and on again works. `unregister_kprobe()` leaves the probe
   flagged as disabled and upstream registers it again that way.
+
+## Unmount layer
+
+At boot `service.sh` turns on KernelSU's `kernel_umount` feature and registers every
+mount whose source is under `/data/adb` and whose target is under `/data/app`.
+KernelSU detaches them when it starts an app that has "Umount modules" on. The list
+is checked again regularly, because an app update changes the path and some modules
+mount their APK a while after the boot. Module
+overlays on system folders are left alone: detaching them could break the app.
 
 ## Matching module and kernel
 
@@ -49,6 +50,3 @@ python3 scripts/build.py              # the ZIP, in dist/ (clang and lld)
 sh tests/run.sh                       # tests with fake phone commands
 sh kernel/build.sh waffle 347fe1bc    # one kernel module, in dist/kernels/
 ```
-
-To support another phone, add `kernel/NAME.conf`, the device in `target()` in
-`module/lib.sh`, and the name in `.github/workflows/kernels.yml`.

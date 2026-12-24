@@ -7,7 +7,7 @@ mkdir -p "$STATE/kernels"
 krel=$(uname -r)
 echo "Hide Root Mounts - $krel"
 echo
-if [ "$(cat "$STATE/mode" 2> /dev/null)" != builtin ] && file_for "$krel" > /dev/null; then
+if file_for "$krel" > /dev/null; then
   if blocked "$krel"; then
     rm -f "$STATE/tries"
     echo "  [..]   SUSFS was off after two crashes: trying once more"
@@ -16,7 +16,6 @@ if [ "$(cat "$STATE/mode" 2> /dev/null)" != builtin ] && file_for "$krel" > /dev
   case $? in
     0)
       if load "$krel" && hide; then
-        echo lkm > "$STATE/mode"
         echo "  [OK]   SUSFS module for this kernel is active"
         describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
         (sleep "$SETTLE"; rm -f "$STATE/tries") > /dev/null 2>&1 &
@@ -26,6 +25,8 @@ if [ "$(cat "$STATE/mode" 2> /dev/null)" != builtin ] && file_for "$krel" > /dev
     2) echo "  [--]   the SUSFS module for this kernel is not published yet" ;;
     *) echo "  [--]   could not download the SUSFS module" ;;
   esac
+else
+  echo "  [--]   this is not a YAAP kernel: there is no SUSFS module for it"
 fi
 umount_layer
 echo "  [OK]   $(wc -l < "$STATE/umount.list" | tr -d ' ') patched apps are unmounted in the others"

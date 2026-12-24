@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.1] - Unreleased
+
+- KernelSU Next shows SUSFS on its home screen: the kernel module answers the question
+  the manager asks, and lists only what it has (mount hiding).
+- Installing or updating downloads the kernel module right away, ready for the reboot.
+
 ## [v0.3.0] - 2026-12-24
 
 First version, for the OnePlus 12 (waffle) with YAAP.

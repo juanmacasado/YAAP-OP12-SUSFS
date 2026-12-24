@@ -9,6 +9,7 @@ MOUNTINFO=${MOUNTINFO:-/proc/1/mountinfo}
 SUSFSCTL=${SUSFSCTL:-$MODDIR/bin/susfsctl}
 URL=${URL:-https://github.com/juanmacasado/YAAP-OP12-SUSFS/releases/download/kernels}
 SETTLE=${SETTLE:-60}
+REVISION=2 # of the kernel modules; must match kernel/waffle.conf
 # shellcheck disable=SC2034  # used by action.sh
 ROOT_MOUNT='/adb/|/data/adb| KSU | opcamera '
 PREFIXES=/data/adb/,KSU,opcamera
@@ -39,10 +40,10 @@ umount_layer() {
 # --- Layer 2: SUSFS. A kernel module only fits the kernel it was built for, and
 # ksud rewrites the version mark that would make a wrong one fail, so every step
 # here compares the exact release.
-file_for() { # file_for RELEASE: "6.1.192-@347fe1bc" -> /…/waffle-347fe1bc.ko
+file_for() { # file_for RELEASE: "6.1.192-@347fe1bc" -> /…/waffle-347fe1bc-r2.ko
   hash=${1##*-@}
   case $hash in "$1" | *[!0-9a-f]*) return 1 ;; esac
-  [ ${#hash} -eq 8 ] && echo "$STATE/kernels/waffle-$hash.ko"
+  [ ${#hash} -eq 8 ] && echo "$STATE/kernels/waffle-$hash-r$REVISION.ko"
 }
 fits() { grep -aqF "vermagic=$2 " "$1"; }
 fetch() { # fetch RELEASE: 0 ready, 2 not published yet, 1 any other failure
@@ -90,9 +91,10 @@ load() { # load RELEASE
   return 1
 }
 hide() { "$SUSFSCTL" hide 1; }
-prune() { # keep only the modules for the running and the waiting kernel
+prune() { # keep only this revision's modules for the running and the waiting kernel
   for f in "$STATE"/kernels/*.ko; do
     [ -f "$f" ] || continue
+    case $f in *-r$REVISION.ko) ;; *) rm -f "$f"; continue ;; esac
     fits "$f" "$(uname -r)" || { [ -n "${1:-}" ] && fits "$f" "$1"; } || rm -f "$f"
   done
 }

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Build the SUSFS module for one exact kernel commit.
 #   kernel/build.sh TARGET COMMIT     e.g. kernel/build.sh waffle 347fe1bc
-# Result: dist/kernels/TARGET-HASH.ko and its .sha256
+# Result: dist/kernels/TARGET-HASH-rREVISION.ko and its .sha256
 # Needs git, gh, make, clang/lld (LLVM=1, or LLVM=-22 for clang-22), bc, bison,
 # flex, python3, pahole and the libelf and openssl headers.
 set -eu
@@ -69,7 +69,7 @@ python3 -I "$HERE/trim.py" "$SRC"
 run module M="$SRC" KBUILD_MODPOST_WARN=1 modules
 
 case $LLVM in -*) sfx=$LLVM ;; *) sfx= ;; esac
-KO=$DIST/$TARGET-$(echo "$SHA" | cut -c1-8).ko
+KO=$DIST/$TARGET-$(echo "$SHA" | cut -c1-8)-r$REVISION.ko
 "llvm-strip$sfx" -d -o "$KO" "$SRC/susfs_guard_lkm.ko"
 grep -aq "vermagic=$KREL " "$KO"
 (cd "$DIST" && sha256sum "$(basename "$KO")" > "$(basename "$KO").sha256")

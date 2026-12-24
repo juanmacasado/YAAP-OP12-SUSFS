@@ -30,9 +30,13 @@ p.write_text(s)
 p = d / "susfs_supercall.c"; s = p.read_text()
 a = s.index("static bool susfs_cmd_handled"); b = s.index("default:", a); body = s[a:b]
 for c in re.findall(r"\tcase (CMD_\w+):\n", body):
-    if c not in ("CMD_SUSFS_SHOW_VERSION", "CMD_SUSFS_SHOW_VARIANT", "CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS"):
+    if c not in ("CMD_SUSFS_SHOW_VERSION", "CMD_SUSFS_SHOW_VARIANT", "CMD_SUSFS_SHOW_ENABLED_FEATURES", "CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS"):
         body = body.replace(f"\tcase {c}:\n", "")
-s = s[:a] + body + s[b:]; p.write_text(s)
+s = s[:a] + body + s[b:]
+# The root manager shows SUSFS only if this list is not empty. List what is left.
+s, n = re.subn(r'^\t\{ "CONFIG_KSU_SUSFS_(\w+)\\n",.*\},\n', lambda m: m[0] if m[1] == "SUS_MOUNT" else "", s, flags=re.M)
+assert n == 9, n
+p.write_text(s)
 
 # 4. Mount recognition.
 sub("sus_mount.c",

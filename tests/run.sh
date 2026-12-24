@@ -39,7 +39,7 @@ check() { # check NAME EXPECTED ACTUAL
 }
 rc() { "$@" > /dev/null 2>&1; echo $?; }
 publish() { # publish RELEASE
-  n=waffle-${1##*-@}.ko
+  n=waffle-${1##*-@}-r2.ko
   printf 'ELF\0vermagic=%s SMP preempt\0' "$1" > "$T/web/$n"
   (cd "$T/web" && sha256sum "$n" > "$n.sha256")
 }
@@ -47,18 +47,22 @@ reset() { rm -rf "$STATE" "$SYSMOD" "$T"/web/* "$T/ksud.log" "$T/refuse" "$T/off
 A=6.1.192-@347fe1bc B=6.1.195-@1b9cccc6
 echo "$A" > "$T/krel"; echo 0 > "$T/susfs_rc"
 
-check "file name" "$STATE/kernels/waffle-347fe1bc.ko" "$(file_for $A)"
+check "file name" "$STATE/kernels/waffle-347fe1bc-r2.ko" "$(file_for $A)"
 check "release without a hash" 1 "$(rc file_for 7.3.11-infinity)"
 check "release with a bad hash" 1 "$(rc file_for '6.1.1-@../../x')"
+
+if [ -f "$ROOT/kernel/waffle.conf" ]; then # not on the phone
+  check "same revision here and there" "$REVISION" "$(sed -n 's/^REVISION=//p' "$ROOT/kernel/waffle.conf")"
+fi
 
 reset; check "not published" 2 "$(rc fetch $A)"
 check "nothing left behind" "" "$(ls "$STATE/kernels")"
 touch "$T/offline"; check "offline" 1 "$(rc fetch $A)"; rm "$T/offline"
-publish $A; check "download" 0 "$(rc fetch $A)"; check "stored" waffle-347fe1bc.ko "$(ls "$STATE/kernels")"
-reset; publish $A; echo tampered >> "$T/web/waffle-347fe1bc.ko"; check "bad checksum" 1 "$(rc fetch $A)"
+publish $A; check "download" 0 "$(rc fetch $A)"; check "stored" waffle-347fe1bc-r2.ko "$(ls "$STATE/kernels")"
+reset; publish $A; echo tampered >> "$T/web/waffle-347fe1bc-r2.ko"; check "bad checksum" 1 "$(rc fetch $A)"
 check "bad file dropped" "" "$(ls "$STATE/kernels")"
-reset; publish $B; mv "$T/web/waffle-1b9cccc6.ko" "$T/web/waffle-347fe1bc.ko"
-(cd "$T/web" && sha256sum waffle-347fe1bc.ko > waffle-347fe1bc.ko.sha256); check "module of another kernel" 1 "$(rc fetch $A)"
+reset; publish $B; mv "$T/web/waffle-1b9cccc6-r2.ko" "$T/web/waffle-347fe1bc-r2.ko"
+(cd "$T/web" && sha256sum waffle-347fe1bc-r2.ko > waffle-347fe1bc-r2.ko.sha256); check "module of another kernel" 1 "$(rc fetch $A)"
 
 reset; check "load without file" 1 "$(rc load $A)"; check "ksud not called" "" "$(cat "$T/ksud.log" 2> /dev/null)"
 publish $A; publish $B; fetch $A; fetch $B
@@ -72,7 +76,8 @@ rmdir "$SYSMOD"; rm "$STATE/tries"; touch "$T/refuse"
 check "refused by the kernel" 1 "$(rc load $A)"; check "a refusal is not a crash" 1 "$(rc blocked $A)"
 
 prune $B; check "prune keeps both" 2 "$(find "$STATE/kernels" -name '*.ko' | wc -l | tr -d ' ')"
-prune; check "prune keeps the running one" waffle-347fe1bc.ko "$(ls "$STATE/kernels")"
+cp "$STATE/kernels/waffle-347fe1bc-r2.ko" "$STATE/kernels/waffle-347fe1bc.ko" # an older revision
+prune; check "prune keeps the running one" waffle-347fe1bc-r2.ko "$(ls "$STATE/kernels")"
 
 printf 'junk\0Linux version %s (build@host)\0Linux version %%s\0' "$B" > "$T/block/boot_a"
 echo _b > "$T/prop.ro.boot.slot_suffix"

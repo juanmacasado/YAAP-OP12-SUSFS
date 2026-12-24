@@ -12,5 +12,5 @@ TARGET=$1 MAX=${2:-4}
 gh api "repos/$KERNEL_REPO/activity?ref=refs/heads/$KERNEL_BRANCH&per_page=30" \
   --jq '.[] | select(.activity_type != "branch_deletion") | .after[0:8]' |
   head -n "$MAX" | while read -r h; do
-    printf '%s\n' "${HAVE:-}" | grep -qx "$TARGET-$h.ko" || echo "$h"
+    printf '%s\n' "${HAVE:-}" | grep -qx "$TARGET-$h-r$REVISION.ko" || echo "$h"
   done | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))'

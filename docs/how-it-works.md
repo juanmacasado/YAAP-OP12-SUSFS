@@ -18,6 +18,8 @@ Google's stock configuration there.
   `/data/adb`, upstream looks at the source device, which is all of `/data`; adding its
   target as a prefix would then have hidden `/data` itself.
 - The tables hold more than 8 mounts per scan and 32 in total.
+- The feature list, which KernelSU Next reads to show SUSFS on its home screen, has only
+  what is left.
 - Turning hiding off and on again works. `unregister_kprobe()` leaves the probe
   flagged as disabled and upstream registers it again that way.
 
@@ -42,6 +44,9 @@ would accept one built for something else. These checks replace it:
 
 The first build was also compared with the phone's own type information
 (`/sys/kernel/btf/vmlinux`): 348 structures, all identical.
+
+Published files are never replaced. When the module itself changes, `REVISION` goes up in
+`kernel/waffle.conf` and `module/lib.sh`, and every kernel gets a new file.
 
 ## Build
 

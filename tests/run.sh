@@ -22,7 +22,7 @@ X
 fake sync < /dev/null
 fake ksud << 'X'
 echo "$*" >> "$T/ksud.log"
-case $1 in insmod) [ -f "$T/refuse" ] && exit 1; mkdir "$SYSMOD" ;; esac
+case $1 in kernel) [ ! -f "$T/umount_error" ] || { cat "$T/umount_error"; exit 1; } ;; insmod) [ -f "$T/refuse" ] && exit 1; mkdir "$SYSMOD" ;; esac
 X
 fake curl << 'X'
 w=; while [ $# -gt 0 ]; do case $1 in -w) w=1; shift ;; -o) out=$2; shift ;; http*) f=$T/web/${1##*/} ;; esac; shift; done
@@ -113,6 +113,11 @@ echo 6.1.192-custom > "$T/krel"; reset; service 3
 check "service: not a YAAP kernel" 1 "$(grep -c 'not a YAAP kernel' "$T/mod/module.prop")"
 check "service: patched apps are still unmounted" 1 "$(grep -c late.app "$STATE/umount.list")"
 echo "$A" > "$T/krel"
+
+reset; echo "Error: ksuctl failed: File exists (os error 17)" > "$T/umount_error"; umount_layer
+check "already in KernelSU's list counts" 2 "$(wc -l < "$STATE/umount.list" | tr -d ' ')"
+reset; echo "Error: not supported" > "$T/umount_error"; umount_layer
+check "a real error does not" 0 "$(wc -l < "$STATE/umount.list" | tr -d ' ')"; rm "$T/umount_error"
 
 printf 'id=x\ndescription=old\nversion=1\n' > "$MODDIR/module.prop"; describe "✅ new (a/b)"
 check "description" "id=x description=✅ new (a/b) version=1" "$(tr '\n' ' ' < "$MODDIR/module.prop" | sed 's/ $//')"

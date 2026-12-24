@@ -5,7 +5,7 @@ MODDIR=${MODDIR:-${0%/*}}
 . "$MODDIR/lib.sh"
 mkdir -p "$STATE/kernels"
 krel=$(uname -r)
-echo "Hide Root Mounts - $krel"
+echo "YAAP OP12 SUSFS - $krel"
 echo
 if file_for "$krel" > /dev/null; then
   if blocked "$krel"; then

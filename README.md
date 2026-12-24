@@ -1,4 +1,4 @@
-# Hide Root Mounts for the OnePlus 12 with YAAP
+# YAAP OP12 SUSFS
 
 KernelSU Next module that keeps apps from seeing root mounts: patched APKs mounted by
 Morphe or ReVanced modules, module overlays and anything else that comes from
@@ -13,7 +13,7 @@ not install on anything else: the kernel modules here fit YAAP's kernels and no 
 can read (`/proc/self/mountinfo`, `mounts` and `mountstats`). YAAP's kernel does not have
 SUSFS, and the one KernelSU Next brings does not load on it, so this repository builds it
 as a kernel module for each YAAP kernel. The phone downloads the file it needs from the
-[`kernels`](https://github.com/juanmacasado/Hide-Root-Mounts/releases/tag/kernels) release.
+[`kernels`](https://github.com/juanmacasado/YAAP-OP12-SUSFS/releases/tag/kernels) release.
 
 As a second layer that does not depend on the kernel version, KernelSU detaches the
 patched APKs inside the apps that must not see them.

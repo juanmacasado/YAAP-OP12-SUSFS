@@ -12,7 +12,7 @@ subprocess.run(
      "-Wl,-z,max-page-size=16384", "-s", "-o", MODULE / "bin/susfsctl", ROOT / "src/susfsctl.c"], check=True)
 version = dict(l.split("=", 1) for l in (MODULE / "module.prop").read_text().splitlines())["version"]
 DIST.mkdir(exist_ok=True)
-out = DIST / f"Hide-Root-Mounts-{version}.zip"
+out = DIST / f"YAAP-OP12-SUSFS-{version}.zip"
 files = [(p.relative_to(MODULE).as_posix(), p) for p in MODULE.rglob("*") if p.is_file()] + [("LICENSE", ROOT / "LICENSE")]
 with zipfile.ZipFile(out, "w") as z:
     for name, path in sorted(files):

@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shared by service.sh and action.sh. The paths can be overridden by the tests.
 MODDIR=${MODDIR:-${0%/*}}
-STATE=${STATE:-/data/adb/hide_root_mounts} # outside the module: survives its updates
+STATE=${STATE:-/data/adb/yaap_op12_susfs} # outside the module: survives its updates
 SYSMOD=${SYSMOD:-/sys/module/susfs_guard_lkm}
 BLOCK=${BLOCK:-/dev/block/by-name}
 MOUNTINFO=${MOUNTINFO:-/proc/1/mountinfo}
 SUSFSCTL=${SUSFSCTL:-$MODDIR/bin/susfsctl}
-URL=${URL:-https://github.com/juanmacasado/Hide-Root-Mounts/releases/download/kernels}
+URL=${URL:-https://github.com/juanmacasado/YAAP-OP12-SUSFS/releases/download/kernels}
 SETTLE=${SETTLE:-60}
 # shellcheck disable=SC2034  # used by action.sh
 ROOT_MOUNT='/adb/|/data/adb| KSU | opcamera '
@@ -30,10 +30,9 @@ umount_layer() {
   touch "$STATE/umount.list" # emptied at every boot, like KernelSU's own list
   app_mounts | while read -r path; do
     grep -qxF "$path" "$STATE/umount.list" && continue
-    if ksud kernel umount add -f 2 "$path" > /dev/null 2>&1; then
-      echo "$path" >> "$STATE/umount.list"
-      log "unmounted in other apps: $path"
-    fi
+    out=$(ksud kernel umount add -f 2 "$path" 2>&1) || case $out in *"File exists"*) ;; *) continue ;; esac
+    echo "$path" >> "$STATE/umount.list"
+    log "unmounted in other apps: $path"
   done
 }
 

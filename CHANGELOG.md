@@ -1,6 +1,12 @@
 # Changelog
 
-## [v0.3.1] - Unreleased
+## [v0.3.2] - 2026-12-24
+
+- Only root can write to the module's data folder. `/data/adb` already kept others out.
+- Patched apps mounted after the boot are detached in other apps within 15 seconds, also
+  right after SUSFS starts.
+
+## [v0.3.1] - Not released
 
 - KernelSU Next shows SUSFS on its home screen: the kernel module answers the question
   the manager asks, and lists only what it has (mount hiding).

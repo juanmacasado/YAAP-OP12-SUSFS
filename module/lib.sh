@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shared by service.sh and action.sh. The paths can be overridden by the tests.
 MODDIR=${MODDIR:-${0%/*}}
+umask 077 # what is stored here ends up in the kernel: root only
 STATE=${STATE:-/data/adb/yaap_op12_susfs} # outside the module: survives its updates
 SYSMOD=${SYSMOD:-/sys/module/susfs_guard_lkm}
 BLOCK=${BLOCK:-/dev/block/by-name}

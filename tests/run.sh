@@ -106,8 +106,13 @@ fake susfsctl << 'X'
 [ -d "$SYSMOD" ] || exit 2
 X
 echo 1 > "$T/prop.sys.boot_completed"; rm -f "$T/prop.ota.other.vbmeta_digest"
-reset; publish $A; touch "$T/offline"; service 5
+reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/offline"; service 5
+check "service: a crash in the first minute would count" "$A 1" "$(cat "$STATE/tries")"
+reset; publish $A; service 4
+check "service: late mounts do not wait for that minute" 1 "$(grep -c late.app "$STATE/umount.list")"
+reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/offline"; service 8
 check "service: loads once the network is there" 1 "$(grep -c "Root mounts hidden" "$T/mod/module.prop")"
+check "service: only root can touch the stored files" "" "$(find "$STATE" -perm /077)"
 check "service: short waits at first" 15 "$(head -n 1 "$T/sleeps")"
 check "service: a late mount is unmounted too" 1 "$(grep -c late.app "$STATE/umount.list")"
 check "service: the module counts as good" "" "$(cat "$STATE/tries" 2> /dev/null)"

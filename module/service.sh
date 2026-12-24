@@ -4,6 +4,7 @@ MODDIR=${0%/*}
 # shellcheck source=module/lib.sh
 . "$MODDIR/lib.sh"
 mkdir -p "$STATE/kernels"
+chmod -R go= "$STATE" # v0.3.1 and older left it open
 rm -rf "$STATE/umount.list" "$STATE"/kernels/tmp.*
 ksud feature set kernel_umount 1 > /dev/null 2>&1
 
@@ -21,10 +22,12 @@ if ! file_for "$krel" > /dev/null; then
   while :; do umount_layer; pause; tick=$((tick + 1)); done
 fi
 
-active=0 again=0 # again: the tick for the next try
+active=0 again=0 good= # again: the tick for the next try; good: the one that proves the module
 later() { again=$((tick + 6)); [ $again -ge $((FAST + 6)) ] || again=$((FAST + 6)); } # in about an hour
 while :; do
   umount_layer
+  # Still alive a minute after the load: it was not a crash.
+  if [ -n "$good" ] && [ $tick -ge "$good" ]; then rm -f "$STATE/tries"; good=; fi
   if [ $active = 0 ] && [ $tick -ge $again ]; then
     fetch "$krel"
     case $? in
@@ -36,9 +39,7 @@ while :; do
               active=1
               log "hidden by the module for $krel"
               describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
-              umount_layer
-              sleep "$SETTLE" # still alive after this: the module is good
-              rm -f "$STATE/tries"
+              good=$((tick + 4))
             fi ;;
           3) later; describe "⛔ SUSFS off: the phone went down twice after loading it. Tap Action to try again" ;;
           *) later; describe "⚠️ Partial: the kernel refused the SUSFS module. Tap Action for details" ;;

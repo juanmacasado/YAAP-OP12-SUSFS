@@ -7,7 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/web" "$T/block" "$T/state/kernels" "$T/mod"
-export STATE=$T/state SYSMOD=$T/sysmod BLOCK=$T/block MOUNTINFO=$T/mountinfo SUSFSCTL=$T/bin/susfsctl MODDIR=$T/mod URL=http://x T
+export STATE="$T/state" SYSMOD="$T/sysmod" BLOCK="$T/block" MOUNTINFO="$T/mountinfo" SUSFSCTL="$T/bin/susfsctl" MODDIR="$T/mod" URL=http://x T
 SH=$(command -v sh)
 fake() { { echo "#!$SH"; cat; } > "$T/bin/$1"; chmod 755 "$T/bin/$1"; }
 fake getprop << 'X'
@@ -72,7 +72,7 @@ echo "$B" > "$T/krel"; check "a new kernel is not blocked" 0 "$(rc load $B)"; ec
 rmdir "$SYSMOD"; rm "$STATE/tries"; touch "$T/refuse"
 check "refused by the kernel" 1 "$(rc load $A)"; check "a refusal is not a crash" 1 "$(rc blocked $A)"
 
-prune $B; check "prune keeps both" 2 "$(ls "$STATE/kernels" | wc -l | tr -d ' ')"
+prune $B; check "prune keeps both" 2 "$(find "$STATE/kernels" -name '*.ko' | wc -l | tr -d ' ')"
 prune; check "prune keeps the running one" waffle-347fe1bc.ko "$(ls "$STATE/kernels")"
 
 printf 'junk\0Linux version %s (build@host)\0Linux version %%s\0' "$B" > "$T/block/boot_a"

@@ -9,6 +9,7 @@ MOUNTINFO=${MOUNTINFO:-/proc/1/mountinfo}
 SUSFSCTL=${SUSFSCTL:-$MODDIR/bin/susfsctl}
 URL=${URL:-https://github.com/juanmacasado/Hide-Root-Mounts/releases/download/kernels}
 SETTLE=${SETTLE:-60}
+# shellcheck disable=SC2034  # used by action.sh
 ROOT_MOUNT='/adb/|/data/adb| KSU | opcamera '
 PREFIXES=/data/adb/,KSU,opcamera
 

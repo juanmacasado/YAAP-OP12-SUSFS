@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.3.0] - Unreleased
+## [v0.3.0] - 2026-12-24
 
 First version, for the OnePlus 12 (waffle) with YAAP.
 

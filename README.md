@@ -33,7 +33,7 @@ YAAP's kernel every six hours and publishes a module for each new one in the
 [`kernels`](https://github.com/juanmacasado/Hide-Root-Mounts/releases/tag/kernels) release.
 
 1. Install the update and patch KernelSU into the other slot as usual, for
-   instance with [KSUPatcher](https://github.com/AkuaTech/ksupatcher).
+   instance with [KSUPatcher](https://github.com/RealJohnGalt/ksupatcher).
 2. Optional: tap **Action** before the reboot. It reads which kernel the update
    brings and downloads its module. The phone also does this by itself within ten minutes.
 3. Reboot. If the module was not ready, it downloads and loads later, without another reboot.

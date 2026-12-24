@@ -25,20 +25,7 @@ describe() { # shown in the root manager's list
   rm -f "$MODDIR/module.prop.tmp"
 }
 
-# --- Layer 1: KernelSU detaches the mounts placed over other apps' APKs in every
-# app that has "Umount modules" on. It does not depend on the kernel version.
-app_mounts() { awk '$4 ~ /^\/adb\// && $5 ~ /^\/data\/app\// { print $5 }' "$MOUNTINFO" | sort -u; }
-umount_layer() {
-  touch "$STATE/umount.list" # emptied at every boot, like KernelSU's own list
-  app_mounts | while read -r path; do
-    grep -qxF "$path" "$STATE/umount.list" && continue
-    out=$(ksud kernel umount add -f 2 "$path" 2>&1) || case $out in *"File exists"*) ;; *) continue ;; esac
-    echo "$path" >> "$STATE/umount.list"
-    log "unmounted in other apps: $path"
-  done
-}
-
-# --- Layer 2: SUSFS. A kernel module only fits the kernel it was built for, and
+# A kernel module only fits the kernel it was built for, and
 # ksud rewrites the version mark that would make a wrong one fail, so every step
 # here compares the exact release.
 file_for() { # file_for RELEASE: "6.1.192-@347fe1bc" -> /…/waffle-347fe1bc-r2.ko

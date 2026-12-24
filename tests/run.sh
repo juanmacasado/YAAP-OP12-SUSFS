@@ -22,7 +22,7 @@ X
 fake sync < /dev/null
 fake ksud << 'X'
 echo "$*" >> "$T/ksud.log"
-case $1 in kernel) [ ! -f "$T/umount_error" ] || { cat "$T/umount_error"; exit 1; } ;; insmod) [ -f "$T/refuse" ] && exit 1; mkdir "$SYSMOD" ;; esac
+case $1 in insmod) [ -f "$T/refuse" ] && exit 1; mkdir "$SYSMOD" ;; esac
 X
 fake curl << 'X'
 w=; while [ $# -gt 0 ]; do case $1 in -w) w=1; shift ;; -o) out=$2; shift ;; http*) f=$T/web/${1##*/} ;; esac; shift; done
@@ -84,21 +84,11 @@ echo _b > "$T/prop.ro.boot.slot_suffix"
 check "no update waiting" 1 "$(rc next_release)"
 echo abc > "$T/prop.ota.other.vbmeta_digest"; check "kernel of the waiting update" "$B" "$(next_release)"
 
-reset; cat > "$MOUNTINFO" << 'X'
-1 0 254:55 / /data rw - f2fs /dev/block/dm-55 rw
-2 1 254:55 /adb/rvhc/yt.apk /data/app/~~a==/com.google.android.youtube-b==/base.apk rw - f2fs /dev/block/dm-55 rw
-3 1 254:55 /adb/opcamera/x.so /odm/lib64/x.so rw - f2fs /dev/block/dm-55 rw
-4 1 254:55 /app/x /data/app/y rw - f2fs /dev/block/dm-55 rw
-X
-umount_layer; umount_layer
-check "only patched apps are unmounted, once" "kernel umount add -f 2 /data/app/~~a==/com.google.android.youtube-b==/base.apk" "$(cat "$T/ksud.log")"
-
 # service.sh from start to end. The fake sleep moves the world on and stops the service.
 fake sleep << 'X'
 echo "$1" >> "$T/sleeps"
 n=$(wc -l < "$T/sleeps")
 [ "$n" -ne 2 ] || rm -f "$T/offline"
-[ "$n" -ne 3 ] || echo "5 1 254:55 /adb/rvhc/late.apk /data/app/~~c==/late.app-d==/base.apk rw - f2fs /dev/block/dm-55 rw" >> "$MOUNTINFO"
 [ "$n" -lt "$(cat "$T/stop")" ] || kill "$PPID"
 X
 service() { rm -f "$T/sleeps"; echo "$1" > "$T/stop"; cp "$ROOT/module/lib.sh" "$ROOT/module/service.sh" "$ROOT/module/module.prop" "$T/mod/"; "$SH" "$T/mod/service.sh" 2> /dev/null; }
@@ -109,25 +99,18 @@ echo 1 > "$T/prop.sys.boot_completed"; rm -f "$T/prop.ota.other.vbmeta_digest"
 reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/offline"; service 5
 check "service: a crash in the first minute would count" "$A 1" "$(cat "$STATE/tries")"
 reset; publish $A; service 4
-check "service: late mounts do not wait for that minute" 1 "$(grep -c late.app "$STATE/umount.list")"
+check "service: KernelSU's settings are left alone" "" "$(grep -E "^(feature|kernel)" "$T/ksud.log")"
 reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/offline"; service 8
 check "service: loads once the network is there" 1 "$(grep -c "Root mounts hidden" "$T/mod/module.prop")"
 check "service: only root can touch the stored files" "" "$(find "$STATE" -perm /077)"
 check "service: short waits at first" 15 "$(head -n 1 "$T/sleeps")"
-check "service: a late mount is unmounted too" 1 "$(grep -c late.app "$STATE/umount.list")"
 check "service: the module counts as good" "" "$(cat "$STATE/tries" 2> /dev/null)"
 reset; service 24
 check "service: long waits after 5 minutes" "15 600" "$(sort -un "$T/sleeps" | tr '\n' ' ' | sed 's/ $//')"
 check "service: says what it waits for" 1 "$(grep -c 'waiting for the SUSFS module' "$T/mod/module.prop")"
 echo 6.1.192-custom > "$T/krel"; reset; service 3
 check "service: not a YAAP kernel" 1 "$(grep -c 'not a YAAP kernel' "$T/mod/module.prop")"
-check "service: patched apps are still unmounted" 1 "$(grep -c late.app "$STATE/umount.list")"
 echo "$A" > "$T/krel"
-
-reset; echo "Error: ksuctl failed: File exists (os error 17)" > "$T/umount_error"; umount_layer
-check "already in KernelSU's list counts" 2 "$(wc -l < "$STATE/umount.list" | tr -d ' ')"
-reset; echo "Error: not supported" > "$T/umount_error"; umount_layer
-check "a real error does not" 0 "$(wc -l < "$STATE/umount.list" | tr -d ' ')"; rm "$T/umount_error"
 
 printf 'id=x\ndescription=old\nversion=1\n' > "$MODDIR/module.prop"; describe "✅ new (a/b)"
 check "description" "id=x description=✅ new (a/b) version=1" "$(tr '\n' ' ' < "$MODDIR/module.prop" | sed 's/ $//')"

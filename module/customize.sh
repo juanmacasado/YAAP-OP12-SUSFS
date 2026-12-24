@@ -13,6 +13,4 @@ if (MODDIR=$MODPATH && . "$MODPATH/lib.sh" && mkdir -p "$STATE/kernels" && fetch
 else
   ui_print "- The SUSFS module for this kernel will be downloaded after the reboot"
 fi
-ui_print "- Patched apps (Morphe) need 'Umount modules' OFF in their KernelSU profile."
-ui_print "- Apps that must not see root need it ON, which is the default."
 ui_print "- After the reboot, tap Action to see the status."

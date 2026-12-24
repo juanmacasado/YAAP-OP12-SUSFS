@@ -15,17 +15,15 @@ SUSFS, and the one KernelSU Next brings does not load on it, so this repository 
 as a kernel module for each YAAP kernel. The phone downloads the file it needs from the
 [`kernels`](https://github.com/juanmacasado/YAAP-OP12-SUSFS/releases/tag/kernels) release.
 
-As a second layer that does not depend on the kernel version, KernelSU detaches the
-patched APKs inside the apps that must not see them.
+The mounts stay in place and only disappear from those lists, so apps that need them keep
+working. KernelSU's own "Umount modules" settings are left as they are.
 
 Root still sees everything, and patched apps stay patched.
 
 ## Install
 
-1. In KernelSU Next, turn **Umount modules off** for each patched app, or it opens
-   without its patches. Leave it on (the default) for apps that must not see root.
-2. Install the ZIP and reboot.
-3. Tap **Action** to see the status, including what a process without root can read.
+1. Install the ZIP and reboot.
+2. Tap **Action** to see the status, including what a process without root can read.
 
 ## System updates
 
@@ -39,8 +37,8 @@ kernel every six hours and publishes a module for each new one.
 3. Reboot. If the module was not ready, it downloads once there is a network and loads
    without another reboot.
 
-Until then the second layer keeps working. If a big kernel change breaks the build,
-SUSFS stays off until it is fixed here.
+Until then apps can see the mounts, so step 2 is worth it. If a big kernel
+change breaks the build, SUSFS stays off until it is fixed here.
 
 ## Safety
 

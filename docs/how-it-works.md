@@ -23,14 +23,14 @@ Google's stock configuration there.
 - Turning hiding off and on again works. `unregister_kprobe()` leaves the probe
   flagged as disabled and upstream registers it again that way.
 
-## Unmount layer
+## Why KernelSU does not unmount anything here
 
-At boot `service.sh` turns on KernelSU's `kernel_umount` feature and registers every
-mount whose source is under `/data/adb` and whose target is under `/data/app`.
-KernelSU detaches them when it starts an app that has "Umount modules" on. The list
-is checked again regularly, because an app update changes the path and some modules
-mount their APK a while after the boot. Module
-overlays on system folders are left alone: detaching them could break the app.
+KernelSU can detach mounts in the apps that have "Umount modules" on. Up to v0.3.2 this
+module turned that on for the patched APKs. The list is shared by all modules, though, and
+detaching a folder such as `/odm/lib64` takes along everything mounted inside it. On a phone
+with Hybrid Mount 6.3.0 and NeoZygisk every app, the camera included, ran without those
+mounts until the next reboot, even after turning the feature off. Hiding is enough and
+breaks nothing.
 
 ## Matching module and kernel
 

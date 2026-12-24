@@ -28,8 +28,6 @@ if file_for "$krel" > /dev/null; then
 else
   echo "  [--]   this is not a YAAP kernel: there is no SUSFS module for it"
 fi
-umount_layer
-echo "  [OK]   $(wc -l < "$STATE/umount.list" | tr -d ' ') patched apps are unmounted in the others"
 
 # What a process without root reads right now.
 seen=$(runcon u:r:shell:s0 /system/bin/sh -c 'cat /proc/self/mountinfo' 2> /dev/null)
@@ -43,12 +41,6 @@ if [ -n "$seen" ]; then
 else
   echo "  [??]   could not check what apps see"
 fi
-
-app_mounts | while read -r path; do # /data/app/~~x==/PACKAGE-y==/base.apk
-  dir=${path%/*} dir=${dir##*/} pkg=${dir%%-*}
-  ksud profile get "$pkg" 2> /dev/null | tr -d ' \n' | grep -q '"umount_modules":true' &&
-    echo "  [!!]   $pkg: turn 'Umount modules' OFF in its profile, or it opens without its patches"
-done
 
 echo
 if next=$(next_release); then

@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.3.3] - 2026-12-24
+
+- Fixed: v0.3.0 to v0.3.2 turned on KernelSU's own unmounting at every boot, against the
+  saved setting. KernelSU then also detached the system folders other modules had listed
+  (Hybrid Mount 6.3.0 lists `/odm/lib64` and more), and a ported camera app opened with a
+  black preview. SUSFS hides the mounts without it, so that layer is gone and KernelSU's
+  setting is left alone.
+
 ## [v0.3.2] - 2026-12-24
 
 - Only root can write to the module's data folder. `/data/adb` already kept others out.
